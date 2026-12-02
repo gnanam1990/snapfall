@@ -13,8 +13,8 @@ two sets the services read today have it: the 15 Nov 2026 testnet set in
 ([addresses §10](addresses.md#10-arc-mainnet-v2-the-audited-source-20-nov-2026)) in
 `deployments/arc-mainnet.json`.
 The contracts are not upgradeable, so the fix (FloatPool `allowedOperator`, Nov 2026) protects
-only a set deployed from this source. Until then each live FloatPool is open to the outsider
-drain: any address can `createJob` naming itself operator and customer, `fund` it,
+only a set deployed from this source. Each of the three older FloatPools in the table is open
+to the outsider drain: any address can `createJob` naming itself operator and customer, `fund` it,
 `requestAdvance`, then `refund` the escrow to itself, and the pool writes the advance off
 against its LPs. A fresh address per cycle gets past the per-org cap and the write-off penalty.
 
