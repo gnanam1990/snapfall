@@ -7,7 +7,7 @@ Read it before running `script/Deploy.s.sol` against mainnet.
 
 ## Live pools deployed before the operator allowlist
 
-**Every Snapfall set live on chain today predates the operator allowlist and cannot be patched.**
+**Every Snapfall set deployed before 20 Nov 2026 predates the operator allowlist and cannot be patched.** The mainnet v2 set ([addresses §10](addresses.md#10-arc-mainnet-v2-the-audited-source-20-nov-2026)), now in `deployments/arc-mainnet.json`, was deployed from the fixed source and is not one of them.
 The contracts are not upgradeable, so the fix (FloatPool `allowedOperator`, Nov 2026) protects
 only a set deployed from this source. Until then each live FloatPool is open to the outsider
 drain: any address can `createJob` naming itself operator and customer, `fund` it,
@@ -16,7 +16,7 @@ against its LPs. A fresh address per cycle gets past the per-org cap and the wri
 
 | Set | Addresses (FloatPool / JobVault / AuditAnchor) | What bounds the drain | Stop available |
 |---|---|---|---|
-| Arc mainnet, 12 Nov 2026 ([addresses §9](addresses.md#9-arc-mainnet-12-nov-2026)), committed in `deployments/arc-mainnet.json` | `0xD2FaB9CD08a73B476e8DC81Afb7b57564dEef08f` / `0x67FeD7B5eaA966c4cc2738d1530f230B31B6f372` / `0xe8886A39158C7CC504F31789513b926704CCaB4D` | `maxTotalExposure` (1.00 USDC), and only once LP capital is in the pool | `setPaused` on both |
+| Arc mainnet, 12 Nov 2026 ([addresses §9](addresses.md#9-arc-mainnet-12-nov-2026)), superseded 20 Nov 2026 and paused | `0xD2FaB9CD08a73B476e8DC81Afb7b57564dEef08f` / `0x67FeD7B5eaA966c4cc2738d1530f230B31B6f372` / `0xe8886A39158C7CC504F31789513b926704CCaB4D` | `maxTotalExposure` (1.00 USDC), and only once LP capital is in the pool | `setPaused` on both |
 | Arc testnet with capital controls, 12 Nov 2026 ([addresses §8](addresses.md#8-a-second-deployment-with-the-mainnet-capital-controls-12-nov-2026)) | `0x1022265Ca692fc2D9a80cF823E5AE7371BA13D95` / `0xE4Ebf1bfFC11B72BE489209BC17AcFA8EEBaaB1F` / `0x29861d3969B27ad56d80bBf40EEE1ccce98c9288` | `maxTotalExposure` (50.00 USDC), and only once LP capital is in the pool | `setPaused` on both |
 | Arc testnet original, 23 Jul 2026 (tag `testnet-deployment-frozen`), superseded on 15 Nov 2026 by the capital-controls set in `deployments/arc-testnet.json` | `0xde9F58A997Cf7A3258D09A797Eb5546877dc86E5` / `0xF3830D7C3B8ca873bB0b277c0e179999e3d52681` / `0x7CDBF8a6D33d4c4C55fb94447E7E90905b3672c6` | only the percentage caps: 80% of TVL in total, and 10% per org, which a fresh address per cycle gets around | **none.** The frozen source has no `setPaused`, caps, deposit allowlist or admin transfer |
 

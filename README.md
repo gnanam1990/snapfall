@@ -35,41 +35,34 @@ On the site: [how it works](https://www.snapfall.lol/guide) ·
 
 ## On Arc mainnet
 
-The contracts, with the capital controls in [`docs/MAINNET.md`](docs/MAINNET.md), were deployed on
-**Arc mainnet (chain `5042`)** on 12 Nov 2026
-([`docs/addresses.md` §9](docs/addresses.md#9-arc-mainnet-12-nov-2026)):
+The fixed contracts (with the operator allowlist and the
+[internal review](docs/INTERNAL-REVIEW-2026-11.md) fixes) were deployed on
+**Arc mainnet (chain `5042`)** on 20 Nov 2026
+([`docs/addresses.md` §10](docs/addresses.md#10-arc-mainnet-v2-the-audited-source-20-nov-2026)):
 
 | Contract | Address |
 | --- | --- |
-| JobVault | [`0x67FeD7B5eaA966c4cc2738d1530f230B31B6f372`](https://explorer.arc.io/address/0x67FeD7B5eaA966c4cc2738d1530f230B31B6f372) |
-| FloatPool | [`0xD2FaB9CD08a73B476e8DC81Afb7b57564dEef08f`](https://explorer.arc.io/address/0xD2FaB9CD08a73B476e8DC81Afb7b57564dEef08f) |
-| AuditAnchor | [`0xe8886A39158C7CC504F31789513b926704CCaB4D`](https://explorer.arc.io/address/0xe8886A39158C7CC504F31789513b926704CCaB4D) |
+| JobVault | [`0xEb13B7Ff86Dd793Ea5382C5C609cC1f6f388Ddd3`](https://explorer.arc.io/address/0xEb13B7Ff86Dd793Ea5382C5C609cC1f6f388Ddd3) |
+| FloatPool | [`0xea85eEA37f9206A64Fe5C5FbAfd1c173B2DEF1Ad`](https://explorer.arc.io/address/0xea85eEA37f9206A64Fe5C5FbAfd1c173B2DEF1Ad) |
+| AuditAnchor | [`0x27B6acDDb78572844916B93aF8d9679833AE62FC`](https://explorer.arc.io/address/0x27B6acDDb78572844916B93aF8d9679833AE62FC) |
 
 **Deliberately tiny:** every cap is 1.00 USDC (lifetime loss ceiling, per advance, per job), and
 deposits are allowlisted. Raising a cap and moving admin both wait out an on-chain delay.
 [snapfall.lol/audit](https://www.snapfall.lol/audit) reads all of this live from the contracts.
 
-**Admin is the owner's wallet.** On 16 Nov 2026 `0x0f094eec6B569c3f33033102ad3ce33EAbFeb2fB`
-accepted admin on JobVault
-([`0xf668b04b…0cca`](https://explorer.arc.io/tx/0xf668b04bd040753fc0edb994da055ce631d3c4fcb584ff9dd9b61cbf7f100cca),
-block 31,507,782) and FloatPool
-([`0x7362bf9a…0cae`](https://explorer.arc.io/tx/0x7362bf9a0967a39ee4cfae3025596d3c2b511ad0ec94eba566df3bc0fa4a0cae),
-block 31,507,827). Both contracts are paused.
+**One operator may borrow:** the Circle treasury wallet `0x664122487Fd6e3222219F5F368FB7631e5c4701b`, on the owner's Circle LIVE account.
+An outsider's draw was tried on mainnet and reverted `OperatorNotAllowed()`.
 
-**One self-test job has settled.** Also on 16 Nov 2026, a 0.50 USDC job ran between the owner's
-own two wallets to prove the vault path on mainnet. It was not a customer and not a sale. It
-took no advance, because the pool is paused and empty, so the operator kept the whole 0.50.
-JobVault was unpaused for the run and paused again afterwards. Job
-`0x1693dd7b88579cd34d9f57675c48ad40f999285b3c1f4c53184faf679eaa9bc2`, settled in
-[`0x57cd0e9c…5033`](https://explorer.arc.io/tx/0x57cd0e9caf16a915aa4f20dad89d21a064e714a11277ede43a57c51265155033);
-every step is listed in [`docs/END-TO-END.md`](docs/END-TO-END.md).
+**6.00 USDC of the owner's own capital is in the pool.** No job has run on this set yet, and no
+advance has been made.
 
-**Not operating yet:** no capital in the pool and no advance. This set predates the audit fixes
-in [#126](https://github.com/gnanam1990/snapfall/pull/126) and
-[#127](https://github.com/gnanam1990/snapfall/pull/127); [`docs/MAINNET.md`](docs/MAINNET.md)
-retires it and redeploys from the fixed source before any liquidity is accepted. Paying from a
-passkey wallet is off on mainnet until Circle's mainnet (LIVE) keys and gas sponsorship are set
-up. The full money path below, advance included, has run on testnet, not mainnet.
+**Admin is the owner's wallet:** `0x0f094eec6B569c3f33033102ad3ce33EAbFeb2fB` accepted admin on both contracts on 2 Dec 2026, after the
+two-day on-chain delay.
+
+The 12 Nov 2026 set (`0x67FeD7B5eaA966c4cc2738d1530f230B31B6f372` and friends,
+[§9](docs/addresses.md#9-arc-mainnet-12-nov-2026)) predates the audit fixes. It is paused and
+superseded; its one 0.50 USDC self-test job is recorded in
+[`docs/END-TO-END.md`](docs/END-TO-END.md).
 
 ## Live on Arc testnet
 
