@@ -11,7 +11,9 @@
  *      blocks, one eth_getLogs call — and merges them in.
  *
  * Networks without an explorer API (mainnet) skip step 1 and scan the RPC from the deployment
- * block, which is small for a recent deployment.
+ * block, BOOTSTRAP_CONCURRENCY chunks at a time. Arc makes about two blocks a second, so even a
+ * deployment a few weeks old spans millions of blocks: a one-at-a-time scan of that is a few
+ * hundred calls in a row, longer than the request may run, and the history never loads.
  */
 
 import { constants as fsc, promises as fs } from 'node:fs';
@@ -142,13 +144,18 @@ export class HistoryStore {
     }
   }
 
+  // A cold mainnet scan: 10,000-block chunks, eight at a time. 12M blocks is about ten weeks of
+  // Arc at the current rate, or 1,200 calls; past that, set SNAPFALL_EXPLORER_API or redeploy.
+  private static readonly BOOTSTRAP_MAX_SPAN = 12_000_000;
+  private static readonly BOOTSTRAP_CONCURRENCY = 8;
+
   private async bootstrap(signal?: AbortSignal): Promise<State> {
     const { explorerApi, addresses, startBlock, rpc, fetchImpl } = this.config;
     const cached = await this.readCache();
     // A cache that claims blocks the chain has not reached yet would stop the tail; drop it.
-    if (cached && cached.through <= (await rpcHead(rpc))) return cached;
+    if (cached && cached.through <= (await rpcHead(rpc, signal))) return cached;
     if (explorerApi) {
-      const head = await rpcHead(rpc);
+      const head = await rpcHead(rpc, signal);
       let logs: RawLog[] = [];
       // One after the other: the explorer rate-limits bursts.
       for (const a of addresses) logs = mergeLogs(logs, await fetchExplorerLogs(explorerApi, a, startBlock, fetchImpl, signal));
@@ -156,7 +163,11 @@ export class HistoryStore {
       await this.writeCache(state);
       return state;
     }
-    const { logs, head } = await fetchRpcLogs(rpc, addresses, startBlock);
+    const { logs, head } = await fetchRpcLogs(rpc, addresses, startBlock, {
+      maxSpan: HistoryStore.BOOTSTRAP_MAX_SPAN,
+      concurrency: HistoryStore.BOOTSTRAP_CONCURRENCY,
+      signal,
+    });
     const state: State = { logs, through: head, source: 'rpc' };
     await this.writeCache(state);
     return state;
@@ -166,7 +177,7 @@ export class HistoryStore {
   async refresh(signal?: AbortSignal): Promise<ChainHistory> {
     if (!this.state) this.state = await this.bootstrap(signal);
     const { rpc, addresses } = this.config;
-    const { logs, head } = await fetchRpcLogs(rpc, addresses, this.state.through + 1, { maxSpan: 400_000 });
+    const { logs, head } = await fetchRpcLogs(rpc, addresses, this.state.through + 1, { maxSpan: 400_000, concurrency: 4, signal });
     if (head >= this.state.through) {
       this.state = { ...this.state, logs: mergeLogs(this.state.logs, logs), through: head };
     }
