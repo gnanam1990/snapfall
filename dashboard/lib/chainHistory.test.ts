@@ -4,7 +4,7 @@ import { chmodSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, wr
 import os from 'node:os';
 import path from 'node:path';
 import { encodeAbiParameters, encodeEventTopics, type Hex } from 'viem';
-import { HISTORY_ABI, assembleHistory, fetchExplorerLogs, mergeLogs, type RawLog } from './chainHistory';
+import { HISTORY_ABI, assembleHistory, fetchExplorerLogs, fetchRpcLogs, mergeLogs, type RawLog } from './chainHistory';
 import { HistoryStore } from './historyStore';
 
 const JOB = `0x${'ab'.repeat(32)}` as Hex;
@@ -195,4 +195,61 @@ test('the store bootstraps once from the explorer, then only tails the RPC', asy
   assert.equal(explorerCalls, calls += 2, 'a cache past the chain head is dropped');
 
   assert.equal(statSync(file).mode & 0o777, 0o600, 'the rewritten cache is private');
+});
+
+
+// ── RPC scan: chunks run in parallel but are joined in block order ─────────────────────────────
+
+/** A fake RPC whose eth_getLogs answers one log per chunk, at a random delay, so a parallel scan
+ *  finishes its chunks out of order. */
+function chunkRpc(head: number, fail?: number) {
+  const ranges: [number, number][] = [];
+  let inFlight = 0;
+  let peak = 0;
+  const rpc = async <T>(method: string, params: unknown[]): Promise<T> => {
+    if (method === 'eth_blockNumber') return `0x${head.toString(16)}` as T;
+    if (method === 'eth_getBlockByNumber') return { timestamp: '0x1' } as T;
+    const q = (params[0] as { fromBlock: string; toBlock: string });
+    const from = Number(q.fromBlock);
+    const to = Number(q.toBlock);
+    ranges.push([from, to]);
+    inFlight += 1;
+    peak = Math.max(peak, inFlight);
+    await new Promise((r) => setTimeout(r, Math.floor(Math.random() * 8)));
+    inFlight -= 1;
+    if (from === fail) throw new Error(`chunk ${from} refused`);
+    const hex = (n: number) => `0x${n.toString(16)}`;
+    return [{ address: '0x' + '1'.repeat(40), topics: ['0x' + '2'.repeat(64)], data: '0x', blockNumber: hex(from), logIndex: '0x0', transactionHash: '0x' + from.toString(16).padStart(64, '0') }] as T;
+  };
+  return { rpc, ranges, peak: () => peak };
+}
+
+test('fetchRpcLogs scans every block once in chunks, in parallel, and returns logs in block order', async () => {
+  const fake = chunkRpc(1_000_049);
+  const { logs, head } = await fetchRpcLogs(fake.rpc, ['0x' + '1'.repeat(40)], 1_000_000, { chunk: 10, concurrency: 3 });
+  assert.equal(head, 1_000_049);
+  assert.deepEqual(logs.map((l) => l.blockNumber), [1_000_000, 1_000_010, 1_000_020, 1_000_030, 1_000_040]);
+  const sorted = [...fake.ranges].sort((a, b) => a[0] - b[0]);
+  assert.deepEqual(sorted, [[1_000_000, 1_000_009], [1_000_010, 1_000_019], [1_000_020, 1_000_029], [1_000_030, 1_000_039], [1_000_040, 1_000_049]]);
+  assert.ok(fake.peak() <= 3, `at most 3 chunks in flight, saw ${fake.peak()}`);
+});
+
+test('fetchRpcLogs fails the whole scan when one chunk fails, rather than return a partial history', async () => {
+  const fake = chunkRpc(1_000_049, 1_000_020);
+  await assert.rejects(fetchRpcLogs(fake.rpc, ['0x' + '1'.repeat(40)], 1_000_000, { chunk: 10, concurrency: 4 }), /chunk 1000020 refused/);
+});
+
+test('fetchRpcLogs still refuses a span past maxSpan before making any log call', async () => {
+  const fake = chunkRpc(5_000_000);
+  await assert.rejects(fetchRpcLogs(fake.rpc, ['0x' + '1'.repeat(40)], 1, { maxSpan: 1_000_000 }), /too many to scan/);
+  assert.equal(fake.ranges.length, 0);
+});
+
+test('fetchRpcLogs fails the scan when eth_getLogs answers null instead of a list', async () => {
+  const fake = chunkRpc(1_000_029);
+  const rpc = async <T>(method: string, params: unknown[]): Promise<T> => {
+    if (method === 'eth_getLogs' && Number((params[0] as { fromBlock: string }).fromBlock) === 1_000_010) return null as T;
+    return fake.rpc<T>(method, params);
+  };
+  await assert.rejects(fetchRpcLogs(rpc, ['0x' + '1'.repeat(40)], 1_000_000, { chunk: 10, concurrency: 2 }), /no list for blocks 1000010-1000019/);
 });

@@ -464,23 +464,28 @@ interface RpcLog {
   blockTimestamp?: string;
 }
 
-/**
- * Every log of the given addresses over [fromBlock, head] by eth_getLogs, in chunks. Refuses a
- * span it could not finish in reasonable time on a rate-limited endpoint rather than returning a
- * partial history that would look complete.
- */
-export async function rpcHead(rpc: RPCTransport): Promise<number> {
-  return hexNum(await rpc<string>('eth_blockNumber', []));
+/** The chain head, by eth_blockNumber. */
+export async function rpcHead(rpc: RPCTransport, signal?: AbortSignal): Promise<number> {
+  return hexNum(await rpc<string>('eth_blockNumber', [], { signal }));
 }
 
+/**
+ * Every log of the given addresses over [fromBlock, head] by eth_getLogs, in chunks of at most
+ * `chunk` blocks (the public Arc RPC refuses a wider range). Chunks run `concurrency` at a time and
+ * are joined in block order, so a cold scan of a few million blocks costs a few hundred calls
+ * spread over a few seconds rather than one after the other. Any chunk that fails fails the whole
+ * scan: a partial history would look complete. A span wider than `maxSpan` is refused up front for
+ * the same reason, since it could not finish in reasonable time on a rate-limited endpoint.
+ */
 export async function fetchRpcLogs(
   rpc: RPCTransport,
   addresses: string[],
   fromBlock: number,
-  options: { chunk?: number; maxSpan?: number; toBlock?: number } = {},
+  options: { chunk?: number; maxSpan?: number; toBlock?: number; concurrency?: number; signal?: AbortSignal } = {},
 ): Promise<{ logs: RawLog[]; head: number }> {
   const chunk = options.chunk ?? 10_000;
-  const head = options.toBlock ?? (await rpcHead(rpc));
+  const signal = options.signal;
+  const head = options.toBlock ?? (await rpcHead(rpc, signal));
   const span = head - fromBlock;
   const maxSpan = options.maxSpan ?? 2_000_000;
   if (span > maxSpan) {
@@ -488,12 +493,31 @@ export async function fetchRpcLogs(
       `history spans ${span.toLocaleString('en-US')} blocks, too many to scan over this RPC; set SNAPFALL_EXPLORER_API to the network's explorer API`,
     );
   }
+  const ranges: [number, number][] = [];
+  for (let from = fromBlock; from <= head; from += chunk) ranges.push([from, Math.min(head, from + chunk - 1)]);
+  const pages: RpcLog[][] = new Array(ranges.length);
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < ranges.length) {
+      const i = next;
+      next += 1;
+      signal?.throwIfAborted();
+      const [from, to] = ranges[i];
+      const page = await rpc<RpcLog[] | null>(
+        'eth_getLogs',
+        [{ address: addresses, fromBlock: `0x${from.toString(16)}`, toBlock: `0x${to.toString(16)}` }],
+        { signal },
+      );
+      // An empty range answers []. Anything else (null, an object) is not an answer about these
+      // blocks, and reading it as empty would let the store move past events it never saw.
+      if (!Array.isArray(page)) throw new Error(`eth_getLogs returned no list for blocks ${from}-${to}`);
+      pages[i] = page;
+    }
+  };
+  const lanes = Math.max(1, Math.min(options.concurrency ?? 1, ranges.length));
+  await Promise.all(Array.from({ length: lanes }, worker));
   const out: RawLog[] = [];
-  for (let from = fromBlock; from <= head; from += chunk) {
-    const to = Math.min(head, from + chunk - 1);
-    const rows = await rpc<RpcLog[]>('eth_getLogs', [
-      { address: addresses, fromBlock: `0x${from.toString(16)}`, toBlock: `0x${to.toString(16)}` },
-    ]);
+  for (const rows of pages) {
     for (const r of rows) {
       out.push({
         address: r.address,
@@ -510,7 +534,7 @@ export async function fetchRpcLogs(
   const missing = [...new Set(out.filter((l) => l.timestamp === null).map((l) => l.blockNumber))];
   const times = new Map<number, number>();
   for (const b of missing.slice(0, 400)) {
-    const block = await rpc<{ timestamp: string } | null>('eth_getBlockByNumber', [`0x${b.toString(16)}`, false]);
+    const block = await rpc<{ timestamp: string } | null>('eth_getBlockByNumber', [`0x${b.toString(16)}`, false], { signal });
     if (block) times.set(b, hexNum(block.timestamp));
   }
   for (const l of out) if (l.timestamp === null) l.timestamp = times.get(l.blockNumber) ?? null;
