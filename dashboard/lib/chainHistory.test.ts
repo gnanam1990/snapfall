@@ -244,3 +244,12 @@ test('fetchRpcLogs still refuses a span past maxSpan before making any log call'
   await assert.rejects(fetchRpcLogs(fake.rpc, ['0x' + '1'.repeat(40)], 1, { maxSpan: 1_000_000 }), /too many to scan/);
   assert.equal(fake.ranges.length, 0);
 });
+
+test('fetchRpcLogs fails the scan when eth_getLogs answers null instead of a list', async () => {
+  const fake = chunkRpc(1_000_029);
+  const rpc = async <T>(method: string, params: unknown[]): Promise<T> => {
+    if (method === 'eth_getLogs' && Number((params[0] as { fromBlock: string }).fromBlock) === 1_000_010) return null as T;
+    return fake.rpc<T>(method, params);
+  };
+  await assert.rejects(fetchRpcLogs(rpc, ['0x' + '1'.repeat(40)], 1_000_000, { chunk: 10, concurrency: 2 }), /no list for blocks 1000010-1000019/);
+});

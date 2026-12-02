@@ -503,18 +503,22 @@ export async function fetchRpcLogs(
       next += 1;
       signal?.throwIfAborted();
       const [from, to] = ranges[i];
-      pages[i] = await rpc<RpcLog[]>(
+      const page = await rpc<RpcLog[] | null>(
         'eth_getLogs',
         [{ address: addresses, fromBlock: `0x${from.toString(16)}`, toBlock: `0x${to.toString(16)}` }],
         { signal },
       );
+      // An empty range answers []. Anything else (null, an object) is not an answer about these
+      // blocks, and reading it as empty would let the store move past events it never saw.
+      if (!Array.isArray(page)) throw new Error(`eth_getLogs returned no list for blocks ${from}-${to}`);
+      pages[i] = page;
     }
   };
   const lanes = Math.max(1, Math.min(options.concurrency ?? 1, ranges.length));
   await Promise.all(Array.from({ length: lanes }, worker));
   const out: RawLog[] = [];
   for (const rows of pages) {
-    for (const r of rows ?? []) {
+    for (const r of rows) {
       out.push({
         address: r.address,
         topics: r.topics,
