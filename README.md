@@ -53,8 +53,8 @@ deposits are allowlisted. Raising a cap and moving admin both wait out an on-cha
 **One operator may borrow:** the Circle treasury wallet `0x664122487Fd6e3222219F5F368FB7631e5c4701b`, on the owner's Circle LIVE account.
 An outsider's draw was tried on mainnet and reverted `OperatorNotAllowed()`.
 
-**6.00 USDC of the owner's own capital is in the pool.** No job has run on this set yet, and no
-advance has been made.
+**6.00 USDC of the owner's own capital is in the pool.** No job on this set has taken an advance
+or settled yet. The only job so far is the outsider's 0.01 USDC test above, which was refunded.
 
 **Admin is the owner's wallet:** `0x0f094eec6B569c3f33033102ad3ce33EAbFeb2fB` accepted admin on both contracts on 2 Dec 2026, after the
 two-day on-chain delay.

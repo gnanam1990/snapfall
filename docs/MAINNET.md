@@ -7,7 +7,11 @@ Read it before running `script/Deploy.s.sol` against mainnet.
 
 ## Live pools deployed before the operator allowlist
 
-**Every Snapfall set deployed before 20 Nov 2026 predates the operator allowlist and cannot be patched.** The mainnet v2 set ([addresses §10](addresses.md#10-arc-mainnet-v2-the-audited-source-20-nov-2026)), now in `deployments/arc-mainnet.json`, was deployed from the fixed source and is not one of them.
+**The three sets in the table below predate the operator allowlist and cannot be patched.** The
+two sets the services read today have it: the 15 Nov 2026 testnet set in
+`deployments/arc-testnet.json`, and the 20 Nov 2026 mainnet v2 set
+([addresses §10](addresses.md#10-arc-mainnet-v2-the-audited-source-20-nov-2026)) in
+`deployments/arc-mainnet.json`.
 The contracts are not upgradeable, so the fix (FloatPool `allowedOperator`, Nov 2026) protects
 only a set deployed from this source. Until then each live FloatPool is open to the outsider
 drain: any address can `createJob` naming itself operator and customer, `fund` it,
