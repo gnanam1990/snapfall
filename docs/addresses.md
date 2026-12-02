@@ -355,6 +355,9 @@ That would also leave the live proofs above on a pool that is no longer the acti
 
 ## 9. Arc mainnet (12 Nov 2026)
 
+> **Superseded on 20 Nov 2026 by [§10](#10-arc-mainnet-v2-the-audited-source-20-nov-2026)** and paused.
+> It is kept here as history; nothing reads it.
+
 > **Predates the operator allowlist (Nov 2026).** Any address can borrow from this FloatPool and
 > leave the LPs the write-off, up to its caps. Put no capital in. To retire it, see
 > [MAINNET.md, "Live pools deployed before the operator allowlist"](MAINNET.md#live-pools-deployed-before-the-operator-allowlist).
@@ -420,8 +423,79 @@ cast call $JVM "pendingAdmin()(address)" --rpc-url $ARCM
 **Not done:**
 
 - No LP capital, no org rate, no job, no advance.
-- Nothing has run on mainnet, and no service is pointed at it. `deployments/arc-mainnet.json` now commits these addresses, but the hosted dashboard is a testnet build (`SNAPFALL_NETWORK` unset).
+- `deployments/arc-mainnet.json` committed these addresses until 20 Nov 2026; it now commits §10.
 - Unaudited.
+
+## 10. Arc mainnet v2, the audited source (20 Nov 2026)
+
+The fixed source (`main` at `a42bfb6`, which includes the operator allowlist and the
+[internal review](INTERNAL-REVIEW-2026-11.md) fixes F1, F2 and F4) was deployed on **Arc mainnet,
+chain 5042**, from the same deployer `0xb6e55668efB27a1571DBe14A9e388eed8A654fAC`
+(`--account snapfall-mainnet`). It replaces §9 in `deployments/arc-mainnet.json`.
+
+| Contract | Address | Created in block |
+| --- | --- | --- |
+| AuditAnchor | `0x27B6acDDb78572844916B93aF8d9679833AE62FC` | 32,232,357 |
+| JobVault | `0xEb13B7Ff86Dd793Ea5382C5C609cC1f6f388Ddd3` | 32,232,357 |
+| FloatPool | `0xea85eEA37f9206A64Fe5C5FbAfd1c173B2DEF1Ad` | 32,232,357 |
+
+The 10 transactions all have status 1. In order:
+
+| Step | Block | Tx |
+| --- | --- | --- |
+| AuditAnchor created | 32,232,357 | `0x7fc6958c…1191` |
+| JobVault created | 32,232,357 | `0x3fdfe471…4514` |
+| FloatPool created | 32,232,357 | `0xa03e7477…0e27` |
+| `wireFloatPool` | 32,232,357 | `0x7c2ee2c1…b4e4` |
+| `wireJobVault` | 32,232,358 | `0xe2f0e16d…49aa` |
+| `setOperatorAllowed` (the Circle treasury) | 32,232,358 | `0xdf35d119…2659` |
+| `setCaps` | 32,232,358 | `0xaf62f742…651a` |
+| `setMaxJobPayment` | 32,232,358 | `0xc877d7ba…b726` |
+| `transferAdmin` on FloatPool | 32,232,358 | `0x10da382f…8748` |
+| `transferAdmin` on JobVault | 32,232,358 | `0x0fd727aa…1eaa` |
+
+**Deliberately tiny.** All three caps are 1.00 USDC: `maxTotalExposure`, `maxAdvance` and
+`maxJobPayment`.
+
+**One allowed operator.** The only address on the operator allowlist is the Circle treasury
+wallet `0x664122487Fd6e3222219F5F368FB7631e5c4701b`, a Circle developer-controlled wallet on the owner's LIVE account. The deployer is
+not an operator.
+
+Read back from chain afterwards (`verify`):
+
+- **Wiring:** both directions are wired.
+- **Caps and state:** the caps read as above, the treasury grant is applied (not queued), the
+  deposit allowlist is on, and neither contract is paused.
+- **The fixed source is what is deployed:** `JobVault.REVIEW_PERIOD()` returns `259200` (3 days),
+  which exists only in the source with the F1/F2 fix.
+
+**An outsider cannot borrow.** A fresh address `0x0d16D9C080083b518EE8cFcc7439aA1Ec2980fB1`
+created and funded a 0.01 USDC job naming itself operator and customer
+(`createJob` `0xa85462e6…0051`, `fund` `0x3746a5c3…1ab6`). `requestAdvance` from it, as an
+`eth_call`, reverts `OperatorNotAllowed()`. It then refunded the escrow (`0x88295d3d…6729`, block
+32,233,935). The job reads `Refunded`, and the vault and the pool's outstanding are both 0.
+
+**Seeded.** While the deployer was still admin it allowed the owner `0x0f094eec6B569c3f33033102ad3ce33EAbFeb2fB` as a depositor
+(`0x1d6e176f…1a87`), and the owner deposited 6.00 USDC (`approve` `0x0ce91b86…b77a`, `deposit`
+`0xd2cbd32a…de48`, block 32,235,124). The pool's `totalAssets` reads 6.00 USDC.
+
+**Admin is the owner's wallet.** On 2 Dec 2026 `0x0f094eec6B569c3f33033102ad3ce33EAbFeb2fB` accepted admin on FloatPool
+(`0xf1c0e183…9e46`, block 34,278,820) and JobVault (`0xea1cb6ab…bd95`, block 34,278,832).
+`pendingAdmin` is now zero on both, and no `CapsRaiseQueued` or `OperatorGrantQueued` event has
+been emitted since the deploy.
+
+```bash
+export ARCM=https://rpc.mainnet.arc.io
+export FPM=0xea85eEA37f9206A64Fe5C5FbAfd1c173B2DEF1Ad JVM=0xEb13B7Ff86Dd793Ea5382C5C609cC1f6f388Ddd3
+cast call $FPM "totalAssets()(uint256)" --rpc-url $ARCM
+cast call $FPM "allowedOperator(address)(bool)" 0x664122487Fd6e3222219F5F368FB7631e5c4701b --rpc-url $ARCM
+cast call $JVM "REVIEW_PERIOD()(uint256)" --rpc-url $ARCM
+cast call $FPM "admin()(address)" --rpc-url $ARCM
+cast call $FPM "pendingAdmin()(address)" --rpc-url $ARCM
+```
+
+**Not done:** a job with an advance, and a hosted daemon and sidecar on this
+set. Unaudited by any outside party.
 
 ## Security review
 

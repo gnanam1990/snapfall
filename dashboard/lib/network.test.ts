@@ -40,8 +40,8 @@ test('mainnet never reads ARC_TESTNET_RPC, and testnet never reads ARC_MAINNET_R
 });
 
 test('mainnet uses its own committed deployment, never a testnet address, and env still overrides', () => {
-  assert.equal(contractAddress('floatPool', {}, 'arc-mainnet'), '0xD2FaB9CD08a73B476e8DC81Afb7b57564dEef08f');
-  assert.equal(contractAddress('jobVault', {}, 'arc-mainnet'), '0x67FeD7B5eaA966c4cc2738d1530f230B31B6f372');
+  assert.equal(contractAddress('floatPool', {}, 'arc-mainnet'), '0xea85eEA37f9206A64Fe5C5FbAfd1c173B2DEF1Ad');
+  assert.equal(contractAddress('jobVault', {}, 'arc-mainnet'), '0xEb13B7Ff86Dd793Ea5382C5C609cC1f6f388Ddd3');
   assert.notEqual(contractAddress('floatPool', {}, 'arc-mainnet'), contractAddress('floatPool', {}, 'arc-testnet'));
   const pool = '0x1234567890123456789012345678901234567890';
   assert.equal(requireAddress('floatPool', { SNAPFALL_FLOAT_POOL_ADDRESS: pool }, 'arc-mainnet'), pool);

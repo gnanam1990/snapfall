@@ -17,9 +17,10 @@ var contractErrors = []string{
 	"ExposureCapExceeded", "InsufficientLiquidity", "JobNotFunded", "MixedCapChange",
 	"NoCapRaiseQueued", "NoOpenAdvance", "NoOperatorGrantQueued", "NotAuthorized", "NotJobVault",
 	"NotPendingAdmin", "NotTreasury", "NotWired", "OperatorGrantTimelocked", "OperatorNotAllowed",
-	"WrongRepayment", "ZeroAddress", "ZeroAmount",
+	"PoolWipedOut", "WrongRepayment", "ZeroAddress", "ZeroAmount",
 	// JobVault (beyond the shared names above)
-	"AlreadyFunded", "InvalidStatus", "JobExists", "JobTooLarge", "OverBudget", "UnknownJob", "ZeroHash",
+	"AlreadyDisputed", "AlreadyFunded", "InvalidStatus", "JobExists", "JobTooLarge", "NotDisputed",
+	"OverBudget", "ReviewPeriodOpen", "ReviewPeriodOver", "UnknownJob", "ZeroHash",
 	// AuditAnchor
 	"AlreadyFinalized",
 }

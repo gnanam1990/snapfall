@@ -1,14 +1,14 @@
 # Deployment configuration
 
-> **The addresses committed in both files predate the operator allowlist** (FloatPool
-> `allowedOperator`, Nov 2026). Those contracts cannot be patched, and any address can borrow
-> from those pools and leave the LPs the write-off. Put no capital into them. Retire and
-> redeploy them by following
+> **Both files commit sets that have the operator allowlist** (FloatPool `allowedOperator`):
+> `arc-testnet.json` the 15 Nov 2026 testnet set, and `arc-mainnet.json` the 20 Nov 2026 mainnet
+> v2 set. The older sets listed in
 > [docs/MAINNET.md, "Live pools deployed before the operator allowlist"](../docs/MAINNET.md#live-pools-deployed-before-the-operator-allowlist)
-> before updating these files.
+> predate it and cannot be patched; put no capital into them.
 
 `arc-mainnet.json` is the same artifact for Arc **mainnet** (chain 5042, live 16 Sep 2026).
-It commits the 12 Nov 2026 mainnet set (`docs/addresses.md` §9). The env vars it names still
+It commits the 20 Nov 2026 mainnet v2 set (`docs/addresses.md` §10); the 12 Nov 2026 set (§9)
+is paused and superseded. The env vars it names still
 override each address. Read `docs/MAINNET.md` before deploying — the capital caps are mandatory
 there, and the RPC hostname is `rpc.mainnet.arc.io` (`rpc.mainnet.arc.network` does not resolve).
 

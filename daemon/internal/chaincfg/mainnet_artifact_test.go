@@ -35,16 +35,16 @@ func TestLoad_MainnetArtifactCommitsTheDeployment(t *testing.T) {
 		"auditAnchor": d.Contracts.AuditAnchor.Address,
 	} {
 		want := map[string]string{
-			"jobVault":    "0x67FeD7B5eaA966c4cc2738d1530f230B31B6f372",
-			"floatPool":   "0xD2FaB9CD08a73B476e8DC81Afb7b57564dEef08f",
-			"auditAnchor": "0xe8886A39158C7CC504F31789513b926704CCaB4D",
+			"jobVault":    "0xEb13B7Ff86Dd793Ea5382C5C609cC1f6f388Ddd3",
+			"floatPool":   "0xea85eEA37f9206A64Fe5C5FbAfd1c173B2DEF1Ad",
+			"auditAnchor": "0x27B6acDDb78572844916B93aF8d9679833AE62FC",
 		}[name]
 		if !strings.EqualFold(got, want) {
 			t.Fatalf("%s %s, want %s", name, got, want)
 		}
 	}
-	if d.Network.StartBlock != 30820652 {
-		t.Fatalf("startBlock %d, want 30820652 (the AuditAnchor creation block)", d.Network.StartBlock)
+	if d.Network.StartBlock != 32232357 {
+		t.Fatalf("startBlock %d, want 32232357 (the v2 set's creation block)", d.Network.StartBlock)
 	}
 }
 
