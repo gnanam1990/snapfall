@@ -28,6 +28,8 @@ import (
 )
 
 // OracleAddress is the Chainalysis SanctionsList contract on Ethereum mainnet.
+// Chainalysis stopped updating this contract in March 2026; set Oracle.Contract to
+// another maintained isSanctioned(address) contract or use APIClient for current data.
 const OracleAddress = "0x40C57923924B5c5c5455c48D93317139ADDaC8fb"
 
 // DefaultRPC is a public Ethereum mainnet endpoint that needs no key.
