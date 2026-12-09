@@ -122,6 +122,29 @@ func TestAPIClientErrorsNeverQuoteURLOrKey(t *testing.T) {
 	}
 }
 
+func TestAPIClientRejectsInsecureOrCredentialedBaseURL(t *testing.T) {
+	cases := []struct {
+		name    string
+		baseURL string
+		leak    string
+	}{
+		{"remote_http", "http://sanctions.example.com", "sanctions.example.com"},
+		{"embedded_creds", "https://alice:secret@eaglevirtual.com", "secret"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			c := NewAPIClient(tc.baseURL)
+			_, err := c.Sanctioned(context.Background(), "0x0000000000000000000000000000000000000001")
+			if err == nil {
+				t.Fatalf("expected error for %s", tc.name)
+			}
+			if strings.Contains(err.Error(), tc.leak) {
+				t.Fatalf("error leaked %q: %v", tc.leak, err)
+			}
+		})
+	}
+}
+
 func TestLiveAPIClient(t *testing.T) {
 	if os.Getenv("SNAPFALL_LIVE_SANCTIONS") != "1" {
 		t.Skip("set SNAPFALL_LIVE_SANCTIONS=1 to query the live API")

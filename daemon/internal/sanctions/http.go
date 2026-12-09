@@ -44,11 +44,30 @@ func (c *APIClient) Sanctioned(ctx context.Context, address string) (bool, error
 	if !addressRE.MatchString(address) {
 		return false, fmt.Errorf("sanctions: %q is not a 20-byte hex address", address)
 	}
-	base := strings.TrimRight(strings.TrimSpace(c.BaseURL), "/")
-	if base == "" {
-		base = DefaultAPIURL
+	rawBase := strings.TrimSpace(c.BaseURL)
+	if rawBase == "" {
+		rawBase = DefaultAPIURL
 	}
-	endpoint := base + "/v1/check/" + url.PathEscape(strings.ToLower(address)) + "?only=sanctions"
+	parsedBase, err := url.Parse(rawBase)
+	if err != nil || parsedBase.Host == "" {
+		return false, errors.New("sanctions: the API base URL is not a valid URL")
+	}
+	if parsedBase.User != nil {
+		return false, errors.New("sanctions: the API base URL must not contain credentials")
+	}
+	scheme := strings.ToLower(parsedBase.Scheme)
+	host := strings.ToLower(parsedBase.Hostname())
+	isLoopback := host == "127.0.0.1" || host == "localhost" || host == "::1"
+	if scheme != "https" && !(scheme == "http" && isLoopback) {
+		return false, errors.New("sanctions: the API base URL must use https")
+	}
+	endpointURL := url.URL{
+		Scheme:   scheme,
+		Host:     parsedBase.Host,
+		Path:     strings.TrimRight(parsedBase.Path, "/") + "/v1/check/" + url.PathEscape(strings.ToLower(address)),
+		RawQuery: "only=sanctions",
+	}
+	endpoint := endpointURL.String()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return false, errors.New("sanctions: the API base URL is not a valid URL")
