@@ -49,3 +49,17 @@ func TestRPCBadSchemeOmitsURL(t *testing.T) {
 		t.Fatalf("error should name the scheme: %v", err)
 	}
 }
+
+// No scheme of its own and a "://" further along: neither the host nor the key is printed.
+func TestRPCSchemelessURLOmitsURL(t *testing.T) {
+	for _, v := range []string{
+		"rpc.example/v2/" + probePath + "?next=https://elsewhere.example",
+		probePath + "://rpc.example",
+	} {
+		_, err := NewRPCClient(v, nil)
+		assertNoRPCCredential(t, err)
+		if strings.Contains(err.Error(), "rpc.example") {
+			t.Fatalf("%q: error echoes the host: %v", v, err)
+		}
+	}
+}
