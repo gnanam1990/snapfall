@@ -6,8 +6,7 @@
  *  and the hash must be a hash. The answer is passed through untouched; lib/cctp.ts
  *  readAttestation decides whether it is safe to relay. */
 
-import deployment from '../../../../../deployments/arc-testnet.json';
-import { CCTP } from '@/lib/cctp';
+import { cctpEnvFor } from '@/lib/cctp';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -15,7 +14,7 @@ export const runtime = 'nodejs';
 const TX_RE = /^0x[0-9a-fA-F]{64}$/;
 
 export async function GET(req: Request): Promise<Response> {
-  const env = CCTP[deployment.network.chainId];
+  const env = cctpEnvFor();
   const url = new URL(req.url);
   const source = Number(url.searchParams.get('source'));
   const tx = url.searchParams.get('tx') ?? '';

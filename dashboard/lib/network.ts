@@ -157,3 +157,20 @@ export function chainNetwork(env: Env = process.env, name: NetworkName = network
     startBlock: startBlock === undefined ? d.network.startBlock : Number(startBlock),
   };
 }
+
+/**
+ * The public chain facts a customer's own wallet needs, as /api/chain/config serves them: which
+ * chain, which JobVault, which USDC, and where to link a transaction. Read from this build's
+ * deployment (SNAPFALL_NETWORK), never from a fixed record, so the pay and acceptance pages of a
+ * mainnet build send the customer's approve and fund to the mainnet vault the dashboard reads.
+ * The same address overrides apply as for the server-side reads.
+ */
+export function publicChainConfig(env: Env = process.env, name: NetworkName = networkName()) {
+  const d = RECORDS[name];
+  return {
+    chainId: d.network.chainId,
+    jobVault: contractAddress('jobVault', env, name),
+    usdc: contractAddress('usdc', env, name),
+    explorerUrl: d.network.explorerUrl,
+  };
+}

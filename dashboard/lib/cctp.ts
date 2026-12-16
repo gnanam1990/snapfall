@@ -25,6 +25,7 @@
 
 import { encodeFunctionData, getAddress, pad, parseAbi, type Address, type Hex } from 'viem';
 import type { WalletCall } from './customerWallet';
+import { deploymentFor, networkName, type NetworkName } from './network';
 
 export const FAST_FINALITY = 1000;
 export const STANDARD_FINALITY = 2000;
@@ -75,6 +76,14 @@ const MESSAGE_TRANSMITTER = parseAbi([
   'function receiveMessage(bytes message, bytes attestation) returns (bool)',
   'function usedNonces(bytes32 nonce) view returns (uint256)',
 ]);
+
+/** The CCTP settings for this build's Arc network (SNAPFALL_NETWORK): sandbox Iris and the testnet
+ *  sources for Arc Testnet, production Iris and mainnet sources for Arc. The server routes and
+ *  the browser (which keys CCTP by the chain id /api/chain/config serves) agree by construction. */
+export function cctpEnvFor(name: NetworkName = networkName()): CctpEnv | undefined {
+  return CCTP[deploymentFor(name).network.chainId];
+}
+
 export const MESSAGE_TRANSMITTER_ABI = MESSAGE_TRANSMITTER;
 export const ERC20_BALANCE_ABI = parseAbi(['function balanceOf(address owner) view returns (uint256)']);
 const ERC20 = parseAbi(['function approve(address spender, uint256 amount) returns (bool)']);
