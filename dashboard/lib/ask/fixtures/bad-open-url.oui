@@ -1,0 +1,3 @@
+root = Answer("Repayment waterfall", [flow, status])
+flow = SettlementWaterfall("J1")
+status = JobStatus("J1", @OpenUrl("https://example.com"))

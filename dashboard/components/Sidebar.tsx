@@ -15,6 +15,7 @@ const GROUPS: { href: string; label: string }[][] = [
     { href: '/jobs', label: 'Jobs' },
     { href: '/activity', label: 'Activity' },
     { href: '/float', label: 'Capital pool' },
+    { href: '/ask', label: 'Ask' },
   ],
   [
     { href: '/approvals', label: 'Approvals' },

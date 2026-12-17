@@ -1,0 +1,3 @@
+root = Answer("Is the pool healthy?", [note, pool])
+note = Note("The pool is open, lending sits under its cap and nothing has been written off.", "ok")
+pool = PoolTiles("POOL", @OpenFloat("POOL"))

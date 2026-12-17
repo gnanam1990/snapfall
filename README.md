@@ -153,6 +153,52 @@ scan never completes against it and the history stays "pending." A private RPC t
 [`deployments/README.md`](deployments/README.md) for chain config and the Arc EVM
 differences worth knowing before a deploy.
 
+## Ask Snapfall (OpenUI business view)
+
+The dashboard has an **Ask** page (`/ask`). You type a question about a testnet job or the
+capital pool, and the answer comes back as a screen built from the dashboard's own parts:
+the repayment waterfall, the advance card, the budget bar, the expense table, the job status
+and the pool health tiles.
+
+**What OpenUI does here, and what it does not.** [OpenUI](https://github.com/thesysdev/openui)
+gives the page a small component language (OpenUI Lang). A model, when one is configured,
+only writes a short program that **picks and orders** those components for the question. It
+never sees a figure, an address or a job id: it sees refs (`J1`, `J2`, `POOL`) and words like
+"projection" or "partly used". The host fills every number from the same chain readers the
+job and Capital pool pages use. Every program is checked with OpenUI's `createParser` plus
+Snapfall's own rules before anything is drawn: only known components, only known refs, at
+most four blocks, no digits, links or markup in model text, and no `Query`, `Mutation` or
+state. The only actions are "open the job page" and "open the capital pool page". Nothing on
+this page can move money, sign, post or write.
+
+**Two modes, always labelled on screen.**
+
+- **Replay** (default, no key needed): code picks the screen from the question's keywords. This
+  is the mode the demo uses.
+- **Live**: set `THESYS_API_KEY` and `MODEL_NAME` (optional `MODEL_BASE_URL`, default
+  `https://api.thesys.dev/v1`). If the model's program fails validation, times out or the
+  provider is down, the page shows the code-built screen and says why. `SNAPFALL_ASK_MODE=replay`
+  forces replay even when a key is set.
+
+```
+cd dashboard && npm ci && npm run dev     # then open http://localhost:3000/ask
+```
+
+Pick one of the two spine-run jobs (or paste another testnet job id) and press an example
+question. Set `OPENUI_TELEMETRY_DISABLED=1` (or `DO_NOT_TRACK=1`) before `npm ci` to turn off
+the OpenUI package's install-time telemetry.
+
+**Limits of the Ask page.**
+
+- Testnet only. A mainnet build hides the page and `/api/ask` answers 404.
+- Live mode has tests with a fake provider but has not been run against the real Thesys API.
+- Replay picks the screen by keywords, so an unusual wording can land on the default screen.
+- Expense rows come from the operator daemon, which the dashboard does not run, so the
+  expense table shows the on-chain total and marks the rows unavailable.
+- When the chain cannot be read, figures show as "unknown", never as zero.
+- The rate limit (12 questions a minute per IP) lives in one server process, so it resets on a
+  restart and is not shared across instances.
+
 ## Honest limits
 
 - **The local agent activity feed is not demonstrable from a clean checkout.** The

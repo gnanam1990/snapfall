@@ -1,0 +1,4 @@
+root = Answer("Who gets paid first", [flow, status, note])
+flow = SettlementWaterfall("J1")
+status = JobStatus("J1", @OpenJob("J1"))
+note = Note("The capital pool is repaid in full before the operator receives anything.", "info")
