@@ -197,3 +197,66 @@ test('the ask route is public and read-only: no owner helpers, no owner env, no 
   assert.match(route, /export async function POST/);
   assert.doesNotMatch(route, /export async function (GET|PUT|PATCH|DELETE)/);
 });
+
+// ---------------- review fixes ----------------
+
+test('the handler stops reading a body at the byte cap, and refuses a large declared length unread', async () => {
+  let pulled = 0;
+  const endless = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      pulled += 1;
+      controller.enqueue(new Uint8Array(1_024).fill(0x61));
+    },
+  });
+  const streamed = new Request('http://127.0.0.1:3000/api/ask', { method: 'POST', body: endless, duplex: 'half' } as RequestInit);
+  assert.equal((await handleAsk(streamed, deps())).status, 413);
+  assert.ok(pulled < 16, `read ${pulled} chunks past a 4 KB cap`);
+  const declared = post({ question: 'Is the pool healthy?' }, { 'content-length': '999999' });
+  assert.equal((await handleAsk(declared, deps())).status, 413);
+});
+
+test('the rate limit keys on the proxy-appended address, not one the client wrote first', async () => {
+  const seen: string[] = [];
+  const allow = (client: string) => (seen.push(client), true);
+  await handleAsk(post({ question: 'Is the pool healthy?' }, { 'x-forwarded-for': '1.2.3.4, 203.0.113.9' }), deps({ allow }));
+  await handleAsk(post({ question: 'Is the pool healthy?' }), deps({ allow }));
+  assert.deepEqual(seen, ['203.0.113.9', 'local']);
+});
+
+test('a chain read that never answers is reported unavailable instead of holding the answer', async () => {
+  const hang = () => new Promise<never>(() => undefined);
+  const slow: AskLoaders = { job: hang, poolViews: hang, governance: hang };
+  const started = Date.now();
+  const res = await handleAsk(post({ question: 'Is the pool healthy?', context: { jobIds: [JOB_ID] } }), deps({ loaders: slow, readDeadlineMs: 50 }));
+  assert.equal(res.status, 200);
+  assert.match(await res.text(), /"read":"unavailable"/);
+  assert.ok(Date.now() - started < 2_000);
+});
+
+test('live mode sends the key only over HTTPS, or plain HTTP to this machine', () => {
+  const base = { THESYS_API_KEY: 'k', MODEL_NAME: 'm' };
+  assert.equal(askConfig({ ...base, MODEL_BASE_URL: 'http://provider.example/v1' }).live, null);
+  assert.equal(askConfig({ ...base, MODEL_BASE_URL: 'ftp://provider.example/v1' }).live, null);
+  assert.equal(askConfig({ ...base, MODEL_BASE_URL: 'not a url' }).live, null);
+  assert.equal(askConfig({ ...base, MODEL_BASE_URL: 'http://localhost:8080/v1' }).live?.baseUrl, 'http://localhost:8080/v1');
+  assert.equal(askConfig({ ...base, MODEL_BASE_URL: 'http://127.0.0.1:8080/v1' }).live?.baseUrl, 'http://127.0.0.1:8080/v1');
+});
+
+test('a provider line that never ends falls back instead of being scanned again and again', async () => {
+  const endless = (async () => {
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        controller.enqueue(new TextEncoder().encode('data: ' + 'x'.repeat(4_096)));
+      },
+    });
+    return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+  }) as typeof fetch;
+  const events = await collect(runAsk({ question: 'Who gets paid first?', jobIds: [JOB_ID] }, facts, { live: LIVE, fetch: endless, delayMs: 0 }));
+  assert.equal(doneOf(events).fallback, 'provider_unavailable');
+});
+
+test('a program that crashes the parser falls back to the code-built screen', async () => {
+  const deep = 'root = Answer("Pool", [' + '['.repeat(5_900) + 'PoolTiles("POOL")' + ']'.repeat(5_900) + '])';
+  const events = await collect(runAsk({ question: 'Is the pool healthy?', jobIds: [] }, facts, { live: LIVE, fetch: streamingFetch(deep), delayMs: 0 }));
+  assert.equal(doneOf(events).fallback, 'invalid_output');
+});

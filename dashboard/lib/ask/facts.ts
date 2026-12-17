@@ -189,6 +189,11 @@ export function getPool(views: FloatViews | null, governance: GovernanceSnapshot
   const paused = gov ? gov.pool.paused || gov.vault.paused : null;
   const writtenOff = atomic(gov?.pool.totalWrittenOff);
   const utilization = views ? views.utilizationBps : null;
+  const assets = atomic(views?.totalAssetsUsdc);
+  const outstanding = atomic(views?.totalOutstandingUsdc);
+  // The contract's own test (FloatPool.sol): outstanding * 10_000 <= cap * assets, on raw balances.
+  // Rounded basis points can read 8000 while the pool is just over the cap.
+  const underCap = assets === null || outstanding === null ? null : outstanding * 10_000n <= BigInt(UTILIZATION_CAP_BPS) * assets;
   return {
     ref: POOL_REF,
     read: views ? 'ok' : 'unavailable',
@@ -205,21 +210,29 @@ export function getPool(views: FloatViews | null, governance: GovernanceSnapshot
     writtenOffUsdc: gov?.pool.totalWrittenOff ?? null,
     checks: {
       notPaused: paused === null ? 'unknown' : paused ? 'fail' : 'pass',
-      underUtilizationCap: utilization === null ? 'unknown' : utilization <= UTILIZATION_CAP_BPS ? 'pass' : 'fail',
+      underUtilizationCap: underCap === null ? 'unknown' : underCap ? 'pass' : 'fail',
       noLosses: writtenOff === null ? 'unknown' : writtenOff === 0n ? 'pass' : 'fail',
     },
   };
 }
 
-const settle = <T>(promise: Promise<T>): Promise<T | null> => promise.then((value) => value, () => null);
+/** A failed read, or one still running at the deadline, becomes null: shown as unknown, never zero. */
+function settle<T>(promise: Promise<T>, deadlineMs: number): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), deadlineMs);
+  });
+  const read = promise.then((value) => value, () => null);
+  return Promise.race([read, late]).finally(() => clearTimeout(timer));
+}
 
 /** Runs every Query tool the request needs. Job ids are de-duplicated and capped, in order. */
-export async function buildAskFacts(jobIds: readonly string[], loaders: AskLoaders): Promise<AskFacts> {
+export async function buildAskFacts(jobIds: readonly string[], loaders: AskLoaders, deadlineMs = 8_000): Promise<AskFacts> {
   const ids = [...new Set(jobIds)].slice(0, MAX_JOBS);
   const [snapshots, views, governance] = await Promise.all([
-    Promise.all(ids.map((id) => settle(loaders.job(id)))),
-    settle(loaders.poolViews()),
-    settle(loaders.governance()),
+    Promise.all(ids.map((id) => settle(loaders.job(id), deadlineMs))),
+    settle(loaders.poolViews(), deadlineMs),
+    settle(loaders.governance(), deadlineMs),
   ]);
   return {
     network: 'arc-testnet',

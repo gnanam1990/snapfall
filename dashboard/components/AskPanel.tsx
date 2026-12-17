@@ -2,6 +2,8 @@
 
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
+// Must load before the renderer package, which reads the devtools flag when it is first evaluated.
+import '@/lib/ask/privateRenderer';
 import { Renderer } from '@openuidev/react-lang';
 import { AskFactsContext, actionTarget, askLibrary } from '@/lib/ask/library';
 import type { AskFacts } from '@/lib/ask/facts';

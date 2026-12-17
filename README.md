@@ -162,9 +162,10 @@ and the pool health tiles.
 
 **What OpenUI does here, and what it does not.** [OpenUI](https://github.com/thesysdev/openui)
 gives the page a small component language (OpenUI Lang). A model, when one is configured,
-only writes a short program that **picks and orders** those components for the question. It
-never sees a figure, an address or a job id: it sees refs (`J1`, `J2`, `POOL`) and words like
-"projection" or "partly used". The host fills every number from the same chain readers the
+only writes a short program that **picks and orders** those components for the question. The
+chain facts reach it only as refs (`J1`, `J2`, `POOL`) and words like "projection" or "partly
+used", never as figures, addresses or job ids. The visitor's question is sent as typed, so any
+figure or id a visitor writes in it does reach the provider. The host fills every number from the same chain readers the
 job and Capital pool pages use. Every program is checked with OpenUI's `createParser` plus
 Snapfall's own rules before anything is drawn: only known components, only known refs, at
 most four blocks, no digits, links or markup in model text, and no `Query`, `Mutation` or

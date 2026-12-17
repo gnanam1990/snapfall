@@ -209,3 +209,23 @@ test('extractProgram takes the fenced block when the model wrapped its answer', 
   assert.equal(extractProgram('Here:\n```openui\nroot = Answer("A", [w])\n```\nthanks'), 'root = Answer("A", [w])');
   assert.equal(extractProgram('root = Answer("A", [w])'), 'root = Answer("A", [w])');
 });
+
+// ---------------- review fixes ----------------
+
+test('amounts written out as words are rejected in notes and titles', () => {
+  reject('root = Answer("Pool", [p, n])\np = PoolTiles("POOL")\nn = Note("The pool holds one million USDC.", "ok")');
+  reject('root = Answer("Twenty percent lent", [p])\np = PoolTiles("POOL")');
+});
+
+test('validateProgram never throws, even on input that breaks the parser', () => {
+  const deep = 'root = Answer("Pool", [' + '['.repeat(5_900) + 'PoolTiles("POOL")' + ']'.repeat(5_900) + '])';
+  assert.doesNotThrow(() => validateProgram(deep, facts()));
+  assert.equal(validateProgram(deep, facts()).ok, false);
+});
+
+test('with two jobs whose advances were read, the advance note does not claim a failed read', () => {
+  const program = fallbackProgram('advance', facts([job('J1'), job('J2')]));
+  assert.doesNotMatch(program, /did not answer/);
+  const oneUnknown = fallbackProgram('advance', facts([job('J1'), job('J2', { advance: { state: 'unknown', open: null, principalUsdc: null, feeUsdc: null, repaymentUsdc: null, rateBps: null } })]));
+  assert.match(oneUnknown, /"warn"/);
+});

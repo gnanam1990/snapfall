@@ -33,6 +33,9 @@ function deltaOf(line: string): string | null {
   }
 }
 
+/** Longest stream line kept while waiting for its newline. A normal delta event is far shorter. */
+const MAX_PENDING_LINE_CHARS = 16_384;
+
 export async function* streamCompletion(o: LiveOptions, system: string, user: string): AsyncGenerator<string> {
   const timeout = AbortSignal.timeout(o.timeoutMs);
   const res = await o.fetch(`${o.baseUrl.replace(/\/$/, '')}/chat/completions`, {
@@ -60,6 +63,8 @@ export async function* streamCompletion(o: LiveOptions, system: string, user: st
       buffer += decoder.decode(value, { stream: !done });
       const lines = buffer.split('\n');
       buffer = done ? '' : (lines.pop() ?? '');
+      // A line that never ends would be split again on every chunk; cap what may wait for a newline.
+      if (buffer.length > MAX_PENDING_LINE_CHARS) throw new ProviderError('provider sent an unterminated line');
       for (const line of lines) {
         const piece = deltaOf(line.trim());
         if (!piece) continue;

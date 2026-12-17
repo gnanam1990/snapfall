@@ -73,17 +73,30 @@ export function parseAskBody(raw: unknown): AskBody {
 type Env = Record<string, string | undefined>;
 const nonBlank = (v: string | undefined) => (v && v.trim() ? v.trim() : undefined);
 
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/** The key travels only over HTTPS, or plain HTTP to this machine (a local test provider). */
+function safeBaseUrl(raw: string): boolean {
+  try {
+    const url = new URL(raw);
+    return url.protocol === 'https:' || (url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname));
+  } catch {
+    return false;
+  }
+}
+
 /** Live only with both a key and a model, and never when SNAPFALL_ASK_MODE=replay. */
 export function askConfig(env: Env): { live: LiveConfig | null; delayMs: number } {
   const apiKey = nonBlank(env.THESYS_API_KEY);
   const model = nonBlank(env.MODEL_NAME);
   const delay = Number(env.SNAPFALL_ASK_DELAY_MS);
   const delayMs = env.SNAPFALL_ASK_DELAY_MS && Number.isFinite(delay) && delay >= 0 ? Math.min(delay, 1_000) : DEFAULT_DELAY_MS;
-  if (!apiKey || !model || env.SNAPFALL_ASK_MODE === 'replay') return { live: null, delayMs };
+  const baseUrl = nonBlank(env.MODEL_BASE_URL) ?? DEFAULT_BASE_URL;
+  if (!apiKey || !model || env.SNAPFALL_ASK_MODE === 'replay' || !safeBaseUrl(baseUrl)) return { live: null, delayMs };
   const timeout = Number(env.SNAPFALL_ASK_TIMEOUT_MS);
   return {
     live: {
-      baseUrl: nonBlank(env.MODEL_BASE_URL) ?? DEFAULT_BASE_URL,
+      baseUrl,
       model,
       apiKey,
       timeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : DEFAULT_TIMEOUT_MS,

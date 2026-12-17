@@ -190,7 +190,7 @@ test('getPool keeps the Float page figures and checks them against the contract 
 });
 
 test('getPool fails each check on its own evidence', () => {
-  const pool = getPool(views({ utilizationBps: 8200 }), governance({ paused: true, totalWrittenOff: '5' }));
+  const pool = getPool(views({ totalOutstandingUsdc: '8200000', utilizationBps: 8200 }), governance({ paused: true, totalWrittenOff: '5' }));
   assert.deepEqual(pool.checks, { notPaused: 'fail', underUtilizationCap: 'fail', noLosses: 'fail' });
 });
 
@@ -244,4 +244,12 @@ test('modelView sends no figures, addresses or job ids to the model', async () =
     budget: 'partly used',
   });
   assert.deepEqual(view.pool, { ref: 'POOL', read: 'ok', notPaused: 'pass', underUtilizationCap: 'pass', noLosses: 'pass' });
+});
+
+test('the utilisation check uses raw balances like the contract, not rounded basis points', () => {
+  // 8000 / 9999 is just over 80%, but floors to 8000 bps.
+  const pool = getPool(views({ totalAssetsUsdc: '9999', totalOutstandingUsdc: '8000', utilizationBps: 8000 }), governance());
+  assert.equal(pool.checks.underUtilizationCap, 'fail');
+  const exact = getPool(views({ totalAssetsUsdc: '10000', totalOutstandingUsdc: '8000', utilizationBps: 8000 }), governance());
+  assert.equal(exact.checks.underUtilizationCap, 'pass');
 });
