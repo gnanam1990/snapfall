@@ -1,0 +1,3 @@
+root = Answer("Repayment waterfall", [note, flow])
+note = Note("The pool gets 0.612 USDC back first.", "info")
+flow = SettlementWaterfall("J1")

@@ -6,7 +6,7 @@ import { Fragment, type ReactNode } from 'react';
 import ThemeToggle from '@/components/ThemeToggle';
 import Logo from '@/components/Logo';
 import SiteFooter from '@/components/SiteFooter';
-import { networkLabel } from '@/lib/network';
+import { networkLabel, networkName } from '@/lib/network';
 
 /** The business, the agents, and the proof — separated by a rule rather than by labels. */
 const GROUPS: { href: string; label: string }[][] = [
@@ -15,6 +15,8 @@ const GROUPS: { href: string; label: string }[][] = [
     { href: '/jobs', label: 'Jobs' },
     { href: '/activity', label: 'Activity' },
     { href: '/float', label: 'Capital pool' },
+    // Ask is testnet-only: a mainnet build has no Ask page to link to.
+    ...(networkName() === 'arc-testnet' ? [{ href: '/ask', label: 'Ask' }] : []),
   ],
   [
     { href: '/approvals', label: 'Approvals' },

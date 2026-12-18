@@ -1051,3 +1051,45 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 .site-foot-note span { padding: 4px 0; }
 .shell-bare .site-foot { margin-top: 48px; }
 @media (max-width: 640px) { .site-foot-inner { flex-direction: column; align-items: flex-start; } }
+
+/* ── Ask (OpenUI business view, app/ask) ──────────────────────────────────────── */
+.ask { display: grid; gap: 20px; }
+.ask-form { display: grid; gap: 14px; }
+.ask-label { font-weight: 600; font-size: 15px; }
+.ask-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.ask-input { flex: 1 1 280px; min-width: 0; height: 40px; padding: 0 14px; border-radius: var(--radius-sm); border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font: inherit; }
+.ask-input:focus-visible { outline: none; box-shadow: var(--focus); border-color: var(--link); }
+.ask-examples { display: flex; flex-wrap: wrap; gap: 8px; }
+.ask-jobs { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ask-jobs legend { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+.ask-job { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 14px; }
+.ask-error { margin: 0; padding: 12px 16px; border-radius: var(--radius-sm); background: var(--bad-soft); color: var(--bad); }
+.ask-badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.ask-badge { font-size: 12.5px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--ink-2); }
+.ask-badge.is-live { background: var(--good-soft); color: var(--good); }
+.ask-badge.is-replay { background: var(--wait-soft); color: var(--wait); }
+.ask-badge.is-warn { background: var(--bad-soft); color: var(--bad); }
+.ask-out { padding-bottom: 0; }
+.ask-answer { display: grid; gap: 14px; }
+.ask-title { margin: 0; font-family: var(--display); font-size: 21px; font-weight: 600; letter-spacing: -0.02em; }
+.ask-blocks { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); align-items: start; }
+.ask-note { grid-column: 1 / -1; display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 12px 16px; border-radius: var(--radius-sm); border-left: 4px solid var(--line-2); background: var(--surface-2); }
+.ask-note.is-ok { border-left-color: var(--good); }
+.ask-note.is-warn { border-left-color: var(--wait); background: var(--wait-soft); }
+.ask-note-mark { font-weight: 700; width: 1em; text-align: center; }
+.ask-ref { margin-left: 10px; font-weight: 400; color: var(--muted); }
+.ask-rows { margin: 14px 0 0; display: grid; gap: 7px; }
+.ask-rows div { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); padding-top: 7px; }
+.ask-rows dt { color: var(--muted); font-size: 13px; }
+.ask-rows dd { margin: 0; }
+.ask-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ask-table th, .ask-table td { text-align: left; padding: 8px 0; border-top: 1px solid var(--line); vertical-align: top; }
+.ask-table th { font-weight: 500; color: var(--muted); padding-right: 16px; white-space: nowrap; }
+.ask-figs { margin-top: 4px; }
+.ask-checks { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
+.ask-check.is-pass span { color: var(--good); }
+.ask-check.is-fail span { color: var(--bad); }
+.ask-check.is-unknown span { color: var(--wait); }
+.ask-open { margin-top: 14px; }
+.ask-source summary { cursor: pointer; font-size: 13.5px; color: var(--muted); }
+.ask-source pre { overflow-x: auto; padding: 14px; border-radius: var(--radius-sm); background: var(--surface-2); font-family: var(--mono); font-size: 12.5px; }
