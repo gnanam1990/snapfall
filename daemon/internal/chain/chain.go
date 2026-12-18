@@ -37,6 +37,7 @@ import (
 	"fmt"
 	"math/big"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -748,12 +749,12 @@ func (c *Client) rpcMaybeNull(ctx context.Context, method string, params []any, 
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.rpcURL, bytes.NewReader(body))
 	if err != nil {
-		return err
+		return fmt.Errorf("%s: building the RPC request: %w", method, withoutURL(err))
 	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return err
+		return fmt.Errorf("%s: %w", method, withoutURL(err))
 	}
 	defer resp.Body.Close()
 	var envelope struct {
@@ -777,4 +778,19 @@ func (c *Client) rpcMaybeNull(ctx context.Context, method string, params []any, 
 	}
 	*found = true
 	return json.Unmarshal(envelope.Result, result)
+}
+
+// withoutURL drops the request URL from a net/http error and keeps its cause. A private RPC
+// URL carries its credential (an Alchemy or Infura key in the path, a token in the query),
+// and *url.Error prints the whole URL: `Post "https://…/v2/<key>": dial tcp: …`. These
+// errors reach circle-setup check's FAIL lines and the daemon's boot log ("treasury chain
+// lane NOT wired", reason=…), so the URL must not ride along. The cause still names the host
+// on a DNS or dial failure, and errors.Is(err, context.DeadlineExceeded) keeps working. Same
+// rule as internal/sanctions.
+func withoutURL(err error) error {
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		return ue.Err
+	}
+	return err
 }

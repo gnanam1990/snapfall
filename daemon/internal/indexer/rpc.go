@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	neturl "net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -23,7 +25,7 @@ type RPCSource struct {
 func NewRPCSource(url string, client *http.Client) (*RPCSource, error) {
 	url = strings.TrimSpace(url)
 	if !strings.HasPrefix(url, "http://") && !strings.HasPrefix(url, "https://") {
-		return nil, fmt.Errorf("RPC URL must be http(s), got %q", url)
+		return nil, fmt.Errorf("RPC URL must be http(s), got scheme %q", rpcScheme(url))
 	}
 	if client == nil {
 		client = &http.Client{Timeout: 20 * time.Second}
@@ -55,12 +57,12 @@ func (r *RPCSource) call(ctx context.Context, method string, params any, out any
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, r.url, bytes.NewReader(body))
 	if err != nil {
-		return err
+		return fmt.Errorf("Arc RPC %s: building the request: %w", method, withoutURL(err))
 	}
 	req.Header.Set("content-type", "application/json")
 	res, err := r.client.Do(req)
 	if err != nil {
-		return fmt.Errorf("Arc RPC %s: %w", method, err)
+		return fmt.Errorf("Arc RPC %s: %w", method, withoutURL(err))
 	}
 	defer res.Body.Close()
 	raw, err := io.ReadAll(io.LimitReader(res.Body, 16<<20))
@@ -167,4 +169,35 @@ func parseHexUint(v string) (uint64, error) {
 		return 0, fmt.Errorf("parsing %q: %w", v, err)
 	}
 	return n, nil
+}
+
+// withoutURL drops the request URL from a net/http error and keeps its cause: a private RPC
+// URL carries its credential (".../v2/<key>"), and *url.Error prints the whole URL into the
+// error that reaches logs. Same rule as internal/sanctions and internal/chain.
+func withoutURL(err error) error {
+	var ue *neturl.Error
+	if errors.As(err, &ue) {
+		return ue.Err
+	}
+	return err
+}
+
+// rpcScheme is the part of a URL an error may name: its scheme, never the rest, which is
+// where a provider puts its key. It returns "" unless the text before "://" is a real
+// scheme (RFC 3986: a letter, then letters, digits, "+", "-" or "."; at most 10 long here),
+// so a value with no scheme of its own and a "://" further along (a host and key followed
+// by a redirect URL) never has its host or key printed as the "scheme".
+func rpcScheme(raw string) string {
+	scheme, _, ok := strings.Cut(raw, "://")
+	if !ok || scheme == "" || len(scheme) > 10 {
+		return ""
+	}
+	for i, r := range scheme {
+		letter := (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z')
+		other := (r >= '0' && r <= '9') || r == '+' || r == '-' || r == '.'
+		if !letter && (i == 0 || !other) {
+			return ""
+		}
+	}
+	return scheme
 }

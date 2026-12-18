@@ -178,7 +178,9 @@ func (d *Deployment) resolveNetwork(lookup LookupEnv) error {
 		}
 	}
 	if !strings.HasPrefix(d.Network.RPCURL, "http://") && !strings.HasPrefix(d.Network.RPCURL, "https://") {
-		return fmt.Errorf("rpcUrl must be http(s), got %q", d.Network.RPCURL)
+		// Name the scheme only: the value usually comes from ARC_*_RPC, and a private RPC URL
+		// carries its credential (a wss:// provider URL pasted by mistake would print its key).
+		return fmt.Errorf("rpcUrl (or %s) must be http(s), got scheme %q", d.Network.RPCURLEnv, rpcScheme(d.Network.RPCURL))
 	}
 	if _, err := explorer.New(d.Network.ExplorerURL); err != nil {
 		return fmt.Errorf("explorerUrl: %w", err)
@@ -240,4 +242,24 @@ func normalizeAddress(v string) (string, error) {
 // IndexerAddresses returns the contract filters in stable order.
 func (d Deployment) IndexerAddresses() []string {
 	return []string{d.Contracts.JobVault.Address, d.Contracts.FloatPool.Address, d.Contracts.AuditAnchor.Address}
+}
+
+// rpcScheme is the part of a URL an error may name: its scheme, never the rest, which is
+// where a provider puts its key. It returns "" unless the text before "://" is a real
+// scheme (RFC 3986: a letter, then letters, digits, "+", "-" or "."; at most 10 long here),
+// so a value with no scheme of its own and a "://" further along (a host and key followed
+// by a redirect URL) never has its host or key printed as the "scheme".
+func rpcScheme(raw string) string {
+	scheme, _, ok := strings.Cut(raw, "://")
+	if !ok || scheme == "" || len(scheme) > 10 {
+		return ""
+	}
+	for i, r := range scheme {
+		letter := (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z')
+		other := (r >= '0' && r <= '9') || r == '+' || r == '-' || r == '.'
+		if !letter && (i == 0 || !other) {
+			return ""
+		}
+	}
+	return scheme
 }
